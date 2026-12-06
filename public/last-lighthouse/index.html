@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>The Last Lighthouse</title>
+<style>
+  :root{
+    --bg:#081019; --panel:rgba(7,12,18,.82); --text:#e8e2d6; --muted:#9ba8b2;
+    --line:rgba(255,255,255,.10); --amber:#ffbf67; --danger:#ce6e6e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+  body{display:flex;align-items:stretch;justify-content:center}
+  #app{position:relative;width:100%;height:100%;background:#071018}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #topbar{position:absolute;left:12px;right:12px;top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;flex-wrap:wrap;z-index:3;pointer-events:none}
+  .chip{background:rgba(5,9,13,.68);border:1px solid var(--line);backdrop-filter:blur(8px);padding:7px 9px;border-radius:10px;font-size:12px;letter-spacing:.02em;box-shadow:0 4px 18px rgba(0,0,0,.2)}
+  .chip b{color:#fff;font-weight:700}
+  #status{margin-left:auto}
+  #controls{position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:4;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;align-items:end}
+  .panel{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(12px);border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.32);overflow:hidden}
+  #actions{padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  button{appearance:none;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.055);color:var(--text);border-radius:12px;padding:10px 11px;cursor:pointer;font:inherit;text-align:left;transition:.16s transform,.16s background,.16s border-color;min-height:50px}
+  button:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.2)}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.38;cursor:not-allowed}
+  button strong{display:block;font-size:12px;margin-bottom:3px}
+  button span{font-size:11px;color:var(--muted)}
+  .primary{border-color:rgba(255,191,103,.3);background:rgba(255,191,103,.08)}
+  .danger{border-color:rgba(206,110,110,.28)}
+  #side{padding:12px;max-height:43vh;overflow:auto}
+  h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 8px;color:#d8d0c3}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:8px 0;font-size:12px}
+  .row:first-of-type{border-top:0}
+  .row small{color:var(--muted)}
+  .bar{height:7px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;border:1px solid rgba(255,255,255,.06)}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,#9d6b38,#ffc46f);width:50%;transition:width .2s}
+  #log{position:absolute;left:12px;bottom:164px;width:min(420px,calc(100% - 24px));z-index:2;pointer-events:none}
+  .logline{font-size:12px;color:#d5d0c8;text-shadow:0 2px 8px #000;opacity:.95;margin:4px 0;animation:fadein .25s ease-out}
+  .logline.dim{color:#a8afb5}
+  @keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:.95;transform:none}}
+  #modalWrap{position:absolute;inset:0;z-index:10;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.58);padding:18px}
+  #modal{width:min(520px,100%);background:#0a1118;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+  #modal h1{font-family:Georgia,serif;font-size:28px;margin:0 0 8px;font-weight:500}
+  #modal p{color:#c8c4bb;line-height:1.5;font-size:14px}
+  #modalChoices{display:grid;gap:8px;margin-top:14px}
+  #intro{position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 60%,#101a21 0,#070c10 58%,#030608 100%);display:flex;align-items:center;justify-content:center;padding:24px}
+  #introCard{width:min(620px,100%);text-align:center}
+  #intro h1{font-family:Georgia,serif;font-size:clamp(38px,8vw,76px);font-weight:500;letter-spacing:.03em;margin:0 0 10px}
+  #intro .sub{color:#b6b0a5;line-height:1.6;max-width:520px;margin:0 auto 18px}
+  #intro .note{font-family:Georgia,serif;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.025);padding:14px 16px;border-radius:12px;text-align:left;max-width:500px;margin:0 auto 18px;color:#d9d1c3;line-height:1.6}
+  #intro button{display:inline-block;text-align:center;min-width:180px}
+  #death{position:absolute;inset:0;z-index:30;background:#020304;display:none;align-items:center;justify-content:center;padding:24px;text-align:center}
+  #death h1{font-family:Georgia,serif;font-weight:400;letter-spacing:.08em}
+  #death .ember{font-size:56px;filter:drop-shadow(0 0 18px #d88936);cursor:pointer;margin:18px 0;animation:pulse 2s infinite}
+  @keyframes pulse{50%{transform:scale(1.08);filter:drop-shadow(0 0 30px #f6ab51)}}
+  @media(max-width:800px){
+    #controls{grid-template-columns:1fr;gap:8px}
+    #side{max-height:25vh}
+    #actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #log{bottom:290px}
+    #status{margin-left:0}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+  <div id="topbar">
+    <div class="chip">Fuel <b id="fuel">0</b></div>
+    <div class="chip">Wood <b id="wood">0</b></div>
+    <div class="chip">Fish <b id="fish">0</b></div>
+    <div class="chip">People <b id="people">1</b></div>
+    <div class="chip">Light <b id="light">0</b>m</div>
+    <div class="chip" id="status">Night <b id="night">1</b> · <span id="threat">CALM</span></div>
+  </div>
+  <div id="log"></div>
+  <div id="controls">
+    <div class="panel" id="actions"></div>
+    <div class="panel" id="side">
+      <h2>The Flame</h2>
+      <div class="bar"><i id="flameBar"></i></div>
+      <div class="row"><span>Fog pressure</span><strong id="fogPressure">0%</strong></div>
+      <div class="row"><span>Gatherers</span><strong id="gatherers">0</strong></div>
+      <div class="row"><span>Fishers</span><strong id="fishers">0</strong></div>
+      <div class="row"><span>Tenders</span><strong id="tenders">0</strong></div>
+      <div class="row"><span>Memories</span><strong id="memories">0</strong></div>
+      <div class="row"><span>Legacy bonus</span><strong id="legacy">×1.00</strong></div>
+      <div class="row"><small id="hint">Keep the Flame alive.</small></div>
+    </div>
+  </div>
+  <div id="modalWrap"><div id="modal"><h1 id="modalTitle"></h1><p id="modalText"></p><div id="modalChoices"></div></div></div>
+  <div id="intro">
+    <div id="introCard">
+      <h1>The Last Lighthouse</h1>
+      <p class="sub">A survival idle story about keeping one impossible light alive against the fog.</p>
+      <div class="note">KEEP THE LIGHT BURNING.<br>Do not answer voices from the fog.<br>If you hear the bell, extinguish every light except the Flame.<br><br><b>Most importantly: you have been here before.</b></div>
+      <button class="primary" id="beginBtn"><strong>Enter Morrow Light</strong><span>Begin a new watch</span></button>
+    </div>
+  </div>
+  <div id="death"><div><h1>THE LIGHT WENT OUT</h1><p id="deathStats"></p><div class="ember" id="ember">✦</div><p>You remembered something.</p><button id="rebirthBtn" class="primary"><strong>Take the Ember</strong><span>Begin the next watch</span></button></div></div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const canvas = $('#c'), ctx = canvas.getContext('2d');
+  const SAVE_KEY='last_lighthouse_v01';
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const fmt=n=> n<1000?Math.floor(n).toString():n<1e6?(n/1e3).toFixed(n<1e4?1:0)+'K':(n/1e6).toFixed(1)+'M';
+  const rng = (()=>{let seed=1234567; return {set:s=>seed=s>>>0,next:()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}}})();
+
+  const fresh=()=>({
+    version:1, started:false, last:Date.now(), lifetime:0, night:1, dayClock:0,
+    wood:8, fuel:24, fish:0, people:1, light:42, flame:72, fog:12,
+    gatherers:0, fishers:0, tenders:0, woodpile:0, huts:0, mirrors:0, signals:0,
+    memories:0, legacy:1, totalLight:42, maxLight:42, rescued:0, lost:0,
+    eventFlags:{}, nextEventAt:70, weather:'clear', weatherTime:55, dead:false, seed:Math.floor(Math.random()*1e9)
+  });
+  let S=fresh(); rng.set(S.seed);
+  const logLines=[];
+  function log(msg,dim=false){ logLines.unshift({msg,dim,t:Date.now()}); if(logLines.length>6)logLines.pop(); renderLog(); }
+  function renderLog(){ $('#log').innerHTML=logLines.map(x=>`<div class="logline ${x.dim?'dim':''}">${x.msg}</div>`).join(''); }
+
+  const actions=[
+    {id:'gather',name:'Gather driftwood',desc:'Collect +4 wood',show:()=>true,can:()=>true,run:()=>{S.wood+=4*S.legacy;log('You drag salt-soaked timber above the tide line.',true)}},
+    {id:'feed',name:'Feed the Flame',desc:'5 wood → +18 flame',show:()=>true,can:()=>S.wood>=5,run:()=>{S.wood-=5;S.flame=clamp(S.flame+18,0,100);S.light+=2;log('The Flame catches. The fog recoils.') }},
+    {id:'fuel',name:'Render fuel',desc:'8 fish + 5 wood → +16 fuel',show:()=>S.fish>0||S.huts>0,can:()=>S.fish>=8&&S.wood>=5,run:()=>{S.fish-=8;S.wood-=5;S.fuel+=16}},
+    {id:'woodpile',name:'Build woodpile',desc:()=>`${Math.ceil(18*1.4**S.woodpile)} wood`,show:()=>true,can:()=>S.wood>=Math.ceil(18*1.4**S.woodpile),run:()=>{let c=Math.ceil(18*1.4**S.woodpile);S.wood-=c;S.woodpile++;S.light+=4;log('A dry woodpile rises beside the tower.')}},
+    {id:'gatherer',name:'Recruit gatherer',desc:()=>`${Math.ceil(30*1.55**S.gatherers)} wood`,show:()=>S.woodpile>0,can:()=>S.people>S.gatherers+S.fishers+S.tenders && S.wood>=Math.ceil(30*1.55**S.gatherers),run:()=>{let c=Math.ceil(30*1.55**S.gatherers);S.wood-=c;S.gatherers++;log('Someone takes the eastern path with an axe.')}},
+    {id:'hut',name:'Build fishing hut',desc:()=>`${Math.ceil(42*1.5**S.huts)} wood`,show:()=>S.woodpile>0,can:()=>S.wood>=Math.ceil(42*1.5**S.huts),run:()=>{let c=Math.ceil(42*1.5**S.huts);S.wood-=c;S.huts++;S.light+=6;log('A fishing hut appears at the edge of the light.')}},
+    {id:'fisher',name:'Assign fisher',desc:'1 idle survivor',show:()=>S.huts>0,can:()=>S.people>S.gatherers+S.fishers+S.tenders,run:()=>{S.fishers++;log('A lantern moves toward the water before dawn.',true)}},
+    {id:'tender',name:'Assign tender',desc:'1 idle survivor',show:()=>S.woodpile>0,can:()=>S.people>S.gatherers+S.fishers+S.tenders,run:()=>{S.tenders++;log('The Flame will now be tended while you are away.')}},
+    {id:'mirror',name:'Raise mirror array',desc:()=>`${Math.ceil(70*1.65**S.mirrors)} wood + ${Math.ceil(20*1.4**S.mirrors)} fuel`,show:()=>S.huts>0,can:()=>S.wood>=Math.ceil(70*1.65**S.mirrors)&&S.fuel>=Math.ceil(20*1.4**S.mirrors),run:()=>{let w=Math.ceil(70*1.65**S.mirrors),f=Math.ceil(20*1.4**S.mirrors);S.wood-=w;S.fuel-=f;S.mirrors++;S.light+=25;log('The beam strikes polished glass and leaps across the water.')}},
+    {id:'signal',name:'Build signal fire',desc:'95 wood + 25 fuel',show:()=>S.mirrors>0&&!S.signals,can:()=>S.wood>=95&&S.fuel>=25,run:()=>{S.wood-=95;S.fuel-=25;S.signals=1;S.light+=18;log('A second flame answers the lighthouse from the southern rock.')}}
+  ];
+
+  function renderActions(){
+    const root=$('#actions');
+    const visible=actions.filter(a=>a.show());
+    const wanted=visible.map(a=>a.id).join('|');
+    const current=[...root.querySelectorAll('button')].map(b=>b.dataset.actionId).join('|');
+
+    // Only rebuild when the set/order of visible actions changes. Replacing buttons
+    // every animation frame breaks taps/clicks on mobile because the DOM node can
+    // disappear between pointer-down and click.
+    if(wanted!==current){
+      root.innerHTML='';
+      visible.forEach(a=>{
+        const b=document.createElement('button');
+        b.dataset.actionId=a.id;
+        if(a.id==='feed')b.className='primary';
+        b.addEventListener('click',()=>{
+          if(!a.can()) return;
+          a.run();
+          save();
+          updateUI();
+        });
+        root.appendChild(b);
+      });
+    }
+
+    visible.forEach(a=>{
+      const b=root.querySelector(`button[data-action-id="${a.id}"]`);
+      if(!b)return;
+      const d=typeof a.desc==='function'?a.desc():a.desc;
+      b.innerHTML=`<strong>${a.name}</strong><span>${d}</span>`;
+      b.disabled=!a.can();
+    });
+  }
+
+  const events=[
+    {id:'figure',when:()=>S.lifetime>85&&!S.eventFlags.figure,title:'Something in the Beam',text:'For one rotation of the lens, a human figure stands on the rocks beyond the tide line. When the light returns, the rocks are empty.',choices:[['Keep watching',()=>{S.eventFlags.figure=1;log('You keep the lens turning. Nothing returns.')}]]},
+    {id:'mira',when:()=>S.lifetime>150&&!S.eventFlags.mira,title:'A Boat Without Oars',text:'A small boat drifts into the light. Inside is a woman who says her name is Mira Vale. She has no oars, no sail, and no memory of leaving shore.',choices:[['Bring her inside',()=>{S.eventFlags.mira=1;S.people++;S.rescued++;log('Mira sleeps beside the stove. She whispers your name once.')}],['Leave her at the pier',()=>{S.eventFlags.mira=2;S.fog=Math.max(0,S.fog-5);log('By morning, the boat is gone.')}]]},
+    {id:'bell',when:()=>S.lifetime>260&&!S.eventFlags.bell,title:'The Bell',text:'A bell rings somewhere east of the lighthouse. There is no buoy there. The keeper\'s note said: if you hear the bell, extinguish every light except the Flame.',choices:[['Douse the signal lights',()=>{S.eventFlags.bell=1;S.light=Math.max(30,S.light-10);S.fog=Math.max(0,S.fog-12);log('The bell stops. Something large passes beneath the water.')}],['Turn the beam east',()=>{S.eventFlags.bell=2;S.light+=12;S.fog+=14;log('For a heartbeat, the beam illuminates a staircase descending into the sea.')}]]},
+    {id:'voice',when:()=>S.lifetime>420&&!S.eventFlags.voice,title:'Three Knocks',text:'Three knocks sound from the lighthouse door. A voice outside says, “Keeper?” It is Mira\'s voice. Mira is asleep upstairs.',choices:[['Do not open the door',()=>{S.eventFlags.voice=1;S.fog=Math.max(0,S.fog-8);log('The knocking continues until dawn.')}],['Open the door',()=>{S.eventFlags.voice=2;S.fog+=30;S.flame-=22;log('There is nobody outside. Wet footprints lead in.')}]]},
+  ];
+
+  function showModal(ev){
+    $('#modalTitle').textContent=ev.title; $('#modalText').textContent=ev.text; const c=$('#modalChoices'); c.innerHTML='';
+    ev.choices.forEach(([label,fn])=>{const b=document.createElement('button');b.innerHTML=`<strong>${label}</strong>`;b.onclick=()=>{fn();$('#modalWrap').style.display='none';save();};c.appendChild(b)});
+    $('#modalWrap').style.display='flex';
+  }
+  function maybeEvent(){ if($('#modalWrap').style.display==='flex'||S.dead)return; for(const e of events){if(e.when()){showModal(e);break;}} }
+
+  function weatherStep(dt){S.weatherTime-=dt;if(S.weatherTime>0)return;const r=rng.next();S.weather=r<.48?'clear':r<.68?'rain':r<.84?'wind':r<.95?'storm':'deep fog';S.weatherTime=35+rng.next()*65;log(`Weather shifts: ${S.weather}.`,true)}
+  function sim(dt, offline=false){
+    if(S.dead||!S.started)return;
+    dt=Math.min(dt,1);
+    S.lifetime+=dt;S.dayClock+=dt;
+    if(S.dayClock>90){S.dayClock-=90;S.night++;log(`Night ${S.night} begins.`,true)}
+    weatherStep(dt);
+    const weatherProd=S.weather==='storm'?.8:S.weather==='rain'?.9:S.weather==='deep fog'?.75:1;
+    S.wood += S.gatherers*0.48*dt*S.legacy*weatherProd;
+    S.fish += S.fishers*0.34*dt*S.legacy*(S.weather==='storm'?.55:1);
+    const burn=(0.28+S.light*0.0035+(S.weather==='wind'?.12:0)+(S.weather==='storm'?.2:0))*dt;
+    const tenderHelp=S.tenders*0.22*dt;
+    if(S.fuel>0){const use=Math.min(S.fuel,burn*0.5);S.fuel-=use;S.flame+=tenderHelp-use*0.9;} else S.flame-=burn*1.25;
+    S.flame=clamp(S.flame,0,100);
+    const fogGain=(0.035*S.night + (S.weather==='deep fog'?.16:0)+(S.weather==='storm'?.08:0))*dt;
+    const lightPush=(S.flame/100)*(0.055+S.mirrors*.02)*dt;
+    S.fog=clamp(S.fog+fogGain-lightPush,0,100);
+    if(S.flame>55)S.light+=0.018*dt*(1+S.mirrors*.25); else if(S.flame<20)S.light-=0.03*dt;
+    S.light=clamp(S.light,18,600);S.maxLight=Math.max(S.maxLight,S.light);S.totalLight+=S.light*dt/60;
+    if(S.flame<=0 || S.fog>=100){die();return;}
+    if(!offline)maybeEvent();
+  }
+
+  function die(){if(S.dead)return;S.dead=true;S.flame=0;save();$('#deathStats').innerHTML=`Keeper survived <b>${Math.floor(S.lifetime/60)}m ${Math.floor(S.lifetime%60)}s</b><br>Maximum light: <b>${Math.floor(S.maxLight)}m</b><br>Survivors rescued: <b>${S.rescued}</b>`;$('#death').style.display='flex';}
+  function rebirth(){const mem=S.memories+1;const bonus=1+Math.sqrt(Math.max(1,S.totalLight))/35+mem*.08;const prevSeed=S.seed;S=fresh();S.started=true;S.memories=mem;S.legacy=bonus;S.seed=(prevSeed+7919)>>>0;rng.set(S.seed);S.wood+=8*mem;S.eventFlags.memoryIntro=1;$('#death').style.display='none';log('MEMORY I — The Wood Room: you remember where dry timber was hidden.');save();}
+
+  function updateUI(){
+    $('#fuel').textContent=fmt(S.fuel);$('#wood').textContent=fmt(S.wood);$('#fish').textContent=fmt(S.fish);$('#people').textContent=S.people;$('#light').textContent=Math.floor(S.light);$('#night').textContent=S.night;
+    $('#gatherers').textContent=S.gatherers;$('#fishers').textContent=S.fishers;$('#tenders').textContent=S.tenders;$('#memories').textContent=S.memories;$('#legacy').textContent='×'+S.legacy.toFixed(2);$('#fogPressure').textContent=Math.floor(S.fog)+'%';$('#flameBar').style.width=S.flame+'%';
+    let t=S.fog<25?'CALM':S.fog<50?'UNEASY':S.fog<72?'ENCROACHING':S.fog<90?'DANGEROUS':'BREACH';$('#threat').textContent=t;$('#threat').style.color=S.fog>72?'#e59a9a':'#d8d0c3';
+    $('#hint').textContent=S.eventFlags.voice===2?'Wet footprints end at the sealed stairwell.':S.memories?'You have done this before.':'Keep the Flame alive.';
+    renderActions();
+  }
+
+  function save(){
+    S.last=Date.now();
+    try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}
+    catch(e){console.warn('Save failed; continuing without persistent storage.',e)}
+  }
+  function load(){
+    try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;const o=JSON.parse(raw);S=Object.assign(fresh(),o);rng.set(S.seed||1);if(S.started&&!S.dead){const away=Math.min(12*3600,Math.max(0,(Date.now()-S.last)/1000));if(away>5){const before={w:S.wood,f:S.fish,fu:S.fuel};let left=away;while(left>0&&!S.dead){const d=Math.min(1,left);sim(d,true);left-=d;}log(`While you were away ${Math.floor(away/60)}m: +${fmt(S.wood-before.w)} wood, +${fmt(S.fish-before.f)} fish.`,true);}} if(S.dead)$('#death').style.display='flex';}
+    catch(e){console.warn('Save load failed',e)}
+  }
+
+  let W=0,H=0,DPR=1,lastFrame=performance.now(),beam=0,lightning=0,lastUiUpdate=0;
+  function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}
+  addEventListener('resize',resize);resize();
+  function draw(t){
+    const dt=Math.min(.05,(t-lastFrame)/1000);lastFrame=t;if(S.started&&!S.dead)sim(dt,false);beam=(beam+dt*.36)%(Math.PI*2);
+    ctx.clearRect(0,0,W,H);
+    const horizon=H*.42;
+    const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#071019');g.addColorStop(.6,'#0a1922');g.addColorStop(1,'#071016');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    // stars
+    ctx.fillStyle='rgba(220,230,235,.45)';for(let i=0;i<40;i++){let x=(i*97)%W,y=(i*53)%Math.max(120,horizon-30);ctx.fillRect(x,y,1,1)}
+    // ocean
+    ctx.fillStyle='#0a1820';ctx.fillRect(0,horizon,W,H-horizon);ctx.strokeStyle='rgba(170,200,215,.07)';for(let y=horizon+10;y<H;y+=18){ctx.beginPath();for(let x=0;x<W;x+=24){ctx.lineTo(x,y+Math.sin(x*.03+t*.001+y)*2)}ctx.stroke()}
+    const cx=W*.5, baseY=H*.67, towerH=Math.min(250,H*.32), towerW=44;
+    // island
+    ctx.fillStyle='#11171a';ctx.beginPath();ctx.ellipse(cx,baseY+35,Math.min(240,W*.28),62,0,0,Math.PI*2);ctx.fill();
+    // buildings
+    function hut(x,y,s=1){ctx.fillStyle='#1b1816';ctx.fillRect(x-18*s,y-13*s,36*s,22*s);ctx.fillStyle='#2d241f';ctx.beginPath();ctx.moveTo(x-22*s,y-13*s);ctx.lineTo(x,y-28*s);ctx.lineTo(x+22*s,y-13*s);ctx.fill();ctx.fillStyle='rgba(255,190,100,.7)';ctx.fillRect(x-4*s,y-4*s,8*s,8*s)}
+    for(let i=0;i<S.huts;i++)hut(cx-110-i*44,baseY+12,0.75);
+    if(S.woodpile){ctx.fillStyle='#4a3325';for(let i=0;i<Math.min(8,S.woodpile*3);i++)ctx.fillRect(cx+70+(i%4)*9,baseY+12-Math.floor(i/4)*6,7,4)}
+    // lighthouse tower
+    ctx.fillStyle='#c7c5bc';ctx.beginPath();ctx.moveTo(cx-towerW*.38,baseY);ctx.lineTo(cx-towerW*.28,baseY-towerH);ctx.lineTo(cx+towerW*.28,baseY-towerH);ctx.lineTo(cx+towerW*.38,baseY);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#9b2f2f';for(let i=0;i<3;i++)ctx.fillRect(cx-towerW*.32,baseY-towerH+55+i*66,towerW*.64,16);
+    ctx.fillStyle='#111820';ctx.fillRect(cx-28,baseY-towerH-22,56,24);ctx.fillStyle='#ffbf67';ctx.fillRect(cx-18,baseY-towerH-17,36,13);
+    const lx=cx,ly=baseY-towerH-10;
+    // beam
+    const rad=Math.max(90,Math.min(Math.max(W,H)*.78,S.light*2.1));const spread=.19;ctx.save();ctx.globalCompositeOperation='screen';const bg=ctx.createRadialGradient(lx,ly,20,lx,ly,rad);bg.addColorStop(0,'rgba(255,204,120,.30)');bg.addColorStop(1,'rgba(255,204,120,0)');ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(lx,ly);ctx.arc(lx,ly,rad,beam-spread,beam+spread);ctx.closePath();ctx.fill();ctx.restore();
+    // silhouettes in fog
+    if(S.eventFlags.figure){const sx=cx+Math.cos(beam+1.4)*Math.min(190,W*.25),sy=baseY+5;ctx.fillStyle='rgba(0,0,0,.38)';ctx.fillRect(sx-2,sy-23,4,22);ctx.beginPath();ctx.arc(sx,sy-27,4,0,Math.PI*2);ctx.fill()}
+    // fog overlay
+    const fogA=.18+S.fog/135+(S.weather==='deep fog'?.16:0);ctx.save();ctx.globalAlpha=clamp(fogA,0,.82);for(let i=0;i<18;i++){const x=((i*131+t*.012*(i%3+1))%(W+240))-120;const y=horizon-40+(i%6)*46;const rr=70+(i%4)*22;const fg=ctx.createRadialGradient(x,y,0,x,y,rr);fg.addColorStop(0,'rgba(180,195,198,.34)');fg.addColorStop(1,'rgba(180,195,198,0)');ctx.fillStyle=fg;ctx.beginPath();ctx.arc(x,y,rr,0,Math.PI*2);ctx.fill()}ctx.restore();
+    // weather
+    if(S.weather==='rain'||S.weather==='storm'){ctx.strokeStyle='rgba(180,200,210,.28)';ctx.lineWidth=1;for(let i=0;i<90;i++){const x=(i*67+t*.18)%W,y=(i*43+t*.32)%H;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-6,y+14);ctx.stroke()}}
+    if(S.weather==='storm'&&Math.random()<.004){lightning=.14}if(lightning>0){ctx.fillStyle=`rgba(230,240,255,${lightning*2.5})`;ctx.fillRect(0,0,W,H);lightning-=dt}
+    if(S.started&&!S.dead && t-lastUiUpdate>200){updateUI();lastUiUpdate=t;}
+    requestAnimationFrame(draw);
+  }
+
+  $('#beginBtn').onclick=()=>{S.started=true;$('#intro').style.display='none';log('The first watch begins.');save();updateUI();};
+  $('#rebirthBtn').onclick=rebirth;$('#ember').onclick=rebirth;
+  load();if(S.started)$('#intro').style.display='none';updateUI();requestAnimationFrame(draw);
+  setInterval(()=>{if(S.started)save()},5000);
+  addEventListener('beforeunload',save);
+})();
+</script>
+</body>
+</html>
